@@ -26,7 +26,7 @@ defmodule AshGreenmask.MixProject do
 
   defp deps do
     [
-      {:ash, "~> 3.0"},
+      {:ash, "~> 3.39"},
       {:ash_postgres, "~> 2.0"},
       {:spark, "~> 2.0"},
       {:igniter, "~> 0.6", only: [:dev, :test]},
