@@ -53,13 +53,13 @@ defmodule AshGreenmask.MixProject do
   end
 
   defp description do
-    "Pseudoanonymization config generated from Ash resource declarations — the greenmask YAML is derived, never hand-maintained."
+    "Generate a greenmask config from your Ash resources, so a copy of production data is transformed by rules written beside each attribute."
   end
 
   defp docs do
     [
       main: "readme",
-      extras: ["README.md"]
+      extras: ["README.md", "docs/generation.md", "usage-rules.md", "LICENSE"]
     ]
   end
 end

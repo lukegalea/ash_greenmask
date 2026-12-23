@@ -6,23 +6,20 @@ SPDX-License-Identifier: MIT
 
 # AshGreenmask
 
-**Let production data leave production — without staying production data.**
+<!-- package-card:overview:start -->
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+Generate a greenmask config from your Ash resources, so a copy of production data is transformed by rules written beside each attribute.
 
----
+- **Status:** early. 0.x and git only.
+- **On the [spectrum](https://github.com/lukegalea/ash_enterprise/blob/main/docs/manifesto/08-models-observe-declarations-decide.md#the-spectrum):** a rule, a decision table or a constraint. A person writes the rule for each attribute. Nothing guesses it.
+- **Where it fits:** [the domain map](https://github.com/lukegalea/ash_enterprise/blob/main/docs/DOMAIN-MAP.md).
 
-An Ash extension that generates [greenmask](https://github.com/GreenmaskIO/greenmask)'s
-config from what the resource model already knows: `sensitive?` flags, attribute
-types, and the table/column mapping `ash_postgres` maintains. The knowledge of
-*what to transform* lives in one place — the resource — and the YAML is a
-derived artefact, committed and drift-gated.
+<!-- package-card:overview:end -->
 
-The decision and design live, reviewed, in the reference application:
-[ADR 0032](https://github.com/lukegalea/ash_enterprise/blob/main/docs/adr/0032-anonymization-config-is-generated.md)
-and [the plan](https://github.com/lukegalea/ash_enterprise/blob/main/docs/plans/ash-greenmask.md).
+## The idea in thirty seconds
 
-## The DSL
+Add `AshGreenmask.Resource` to a resource's `extensions` and say how each attribute may leave
+production:
 
 ```elixir
 greenmask do
@@ -37,66 +34,33 @@ greenmask do
 end
 ```
 
-A table no value transform can make safe (a hash-chained ledger, a view) copies
-its schema and none of its rows:
+Then generate the [greenmask](https://github.com/GreenmaskIO/greenmask) config, commit it, and let
+CI check it:
 
 ```elixir
-greenmask do
-  exclude_data because: "hash-chained ledger; a transformed row breaks the chain"
-end
+# config/config.exs
+config :ash_greenmask, layout: :config
 ```
-
-Compiles to Spark metadata only. No migration, no trigger, no runtime path in
-the application.
-
-## Generation and the drift gate
 
 ```console
-$ mix ash_greenmask.gen.config             # writes greenmask.yml — commit it
-$ mix ash_greenmask.gen.config --check     # CI: fails when the YAML drifted
+$ mix ash_greenmask.gen.config             # writes greenmask.yml
+$ mix ash_greenmask.gen.config --check     # fails when the YAML has drifted
 ```
 
-Generation is **refuse-by-default**:
+Set the layout: the default, `:fragment`, writes a bare list of transformations that greenmask does not read on
+its own. With `:config` you still add the `common`, `storage` and connection settings yourself.
 
-- a `sensitive?` attribute with neither `transform` nor `keep` is an error
-  naming the resource, the attribute and the reason;
-- with `strict?: true`, so is a postgres resource with a `sensitive?`
-  attribute and no `greenmask` block at all (without it, such a resource is
-  not looked at — the v0.1 behaviour, kept as the default for existing hosts);
-- a transformer outside the closed mapping (`AshGreenmask.Catalogue`) is an
-  error at compile time;
-- a transformer that cannot target the attribute's type is an error at compile
-  time.
+A table that no value transform can make safe (a hash-chained ledger, a view) copies its schema and
+none of its rows, with `exclude_data because: "..."`.
 
-## Configuration
+## Why generate it
 
-```elixir
-config :ash_greenmask,
-  strict?: true,     # refuse a stored sensitive resource with no block (--strict)
-  layout: :config,   # render the `dump` section greenmask reads (--layout config)
-  default_schema: "public"  # where a resource with no `schema` in its postgres block lives
-```
+A hand-written masking file goes stale when a column is added or renamed. The resource model already
+knows which attributes are `sensitive?`, their types, and which table and column each maps to. Here
+that is the one place the rule is written, and a `sensitive?` attribute without a rule stops
+generation.
 
-Domains come from `--domain`, else `config :ash, :domains`, else the host
-app's own `config :my_app, ash_domains: [...]`.
-
-The `:config` layout renders the `dump` section of a greenmask config: the
-transformations, the `exclude_data` tables under
-`pg_dump_options.exclude-table-data`, and `no-blobs` (large objects stay out
-of the copy). The pipeline adds `common`, `storage` and the connection
-(`DUMP_PG_DUMP_OPTIONS_DBNAME`), never this file. The default `:fragment`
-layout is the v0.1 top-level `transformation` list, which greenmask does not
-read on its own.
-
-## Determinism
-
-Referential continuity is greenmask's `Hash` engine: SHA-3 with
-`GREENMASK_GLOBAL_SALT` — same input, same output, identical parameters on two
-columns yield identical values. `Hash` targets `text` and `varchar` only; a
-`uuid` key is made deterministic with `random_uuid` and `engine: "hash"`. The salt is key material, env-injected at dump
-time, never in the repo and never in the generated config.
-
-## Installation (git dependency while v0.x)
+## Installation
 
 ```elixir
 def deps do
@@ -106,11 +70,60 @@ def deps do
 end
 ```
 
-## Status
+- Elixir 1.20 or later, Ash 3.39 or later, and `ash_postgres` 2.x.
+- Generation needs no database. Running the dump needs greenmask itself, which you install.
 
-v0.2 — `exclude_data`, strict mode, the `:config` layout, host-domain
-resolution and `random_uuid`, all opt-in. v0.1 — the DSL, the closed transformer catalogue (verified against greenmask
-v0.2.23's `list-transformers`), the generator and the `--check` drift gate.
-Inheritance from a platform base resource and DSL-level subsetting are
-deliberately out of v0.1 (declare per resource); see the plan's open questions
-before growing the surface.
+## Works with
+
+<!-- package-card:works-with:start -->
+
+| With | You get | How it arrives | Where they join |
+|---|---|---|---|
+| `ash_postgres` | Each rule resolves to its real schema, table and column. | required dependency | [code](lib/ash_greenmask/generator.ex) |
+
+<!-- package-card:works-with:end -->
+
+## What it adds
+
+<!-- package-card:surfaces:start -->
+
+| Surface | Kind |
+|---|---|
+| [`greenmask do … end`](lib/ash_greenmask/resource.ex) | DSL: `transform`, `keep` and `exclude_data` |
+| [`mix ash_greenmask.gen.config`](lib/mix/tasks/ash_greenmask.gen.config.ex) | mix task: write the config, or check it for drift |
+| [The transformer catalogue](lib/ash_greenmask/catalogue.ex) | the closed list of transforms and the types each accepts |
+
+<!-- package-card:surfaces:end -->
+
+## See it working
+
+<!-- package-card:journeys:start -->
+
+A worked example that CI runs: [`test/ash_greenmask/generator_test.exs`](test/ash_greenmask/generator_test.exs).
+
+<!-- package-card:journeys:end -->
+
+## What it does not do
+
+<!-- package-card:limits:start -->
+
+- It writes a config. It does not run greenmask, copy data or touch a database.
+- It checks only attributes marked `sensitive?`. Everything else is copied unchanged.
+- Unless strict mode is on, a resource with no `greenmask` block is not looked at, even if it has sensitive attributes.
+- This is pseudonymisation, not proof of anonymity. Kept values and hashed keys can still identify people.
+- The transformer list was checked against greenmask v0.2.23.
+- Large objects are not transformed.
+
+<!-- package-card:limits:end -->
+
+## Guides
+
+- [Generation, configuration and determinism](docs/generation.md): what is refused, the options,
+  the two output layouts and the salt.
+- [`usage-rules.md`](usage-rules.md): rules for editing a declaration or the catalogue.
+- [ADR 0032](https://github.com/lukegalea/ash_enterprise/blob/main/docs/adr/0032-anonymization-config-is-generated.md):
+  the decision, and [the plan](https://github.com/lukegalea/ash_enterprise/blob/main/docs/plans/ash-greenmask.md).
+
+## Licence
+
+[MIT](LICENSE).

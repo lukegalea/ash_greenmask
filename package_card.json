@@ -1,0 +1,47 @@
+{
+  "status": {
+    "stage": "early",
+    "note": "0.x and git only."
+  },
+  "spectrum": {
+    "rung": "declaration",
+    "note": "A person writes the rule for each attribute. Nothing guesses it."
+  },
+  "links": {
+    "domain_map": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/DOMAIN-MAP.md",
+    "spectrum": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/manifesto/08-models-observe-declarations-decide.md#the-spectrum"
+  },
+  "works_with": [
+    {
+      "package": "ash_postgres",
+      "enables": "Each rule resolves to its real schema, table and column.",
+      "evidence": "lib/ash_greenmask/generator.ex"
+    }
+  ],
+  "surfaces": [
+    {
+      "name": "`greenmask do … end`",
+      "kind": "DSL: `transform`, `keep` and `exclude_data`",
+      "evidence": "lib/ash_greenmask/resource.ex"
+    },
+    {
+      "name": "`mix ash_greenmask.gen.config`",
+      "kind": "mix task: write the config, or check it for drift",
+      "evidence": "lib/mix/tasks/ash_greenmask.gen.config.ex"
+    },
+    {
+      "name": "The transformer catalogue",
+      "kind": "the closed list of transforms and the types each accepts",
+      "evidence": "lib/ash_greenmask/catalogue.ex"
+    }
+  ],
+  "example": "test/ash_greenmask/generator_test.exs",
+  "limits": [
+    "It writes a config. It does not run greenmask, copy data or touch a database.",
+    "It checks only attributes marked `sensitive?`. Everything else is copied unchanged.",
+    "Unless strict mode is on, a resource with no `greenmask` block is not looked at, even if it has sensitive attributes.",
+    "This is pseudonymisation, not proof of anonymity. Kept values and hashed keys can still identify people.",
+    "The transformer list was checked against greenmask v0.2.23.",
+    "Large objects are not transformed."
+  ]
+}
