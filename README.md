@@ -37,10 +37,18 @@ end
 Then generate the [greenmask](https://github.com/GreenmaskIO/greenmask) config, commit it, and let
 CI check it:
 
+```elixir
+# config/config.exs
+config :ash_greenmask, layout: :config
+```
+
 ```console
 $ mix ash_greenmask.gen.config             # writes greenmask.yml
 $ mix ash_greenmask.gen.config --check     # fails when the YAML has drifted
 ```
+
+Set the layout: the default, `:fragment`, writes a bare list of transformations that greenmask does not read on
+its own. With `:config` you still add the `common`, `storage` and connection settings yourself.
 
 A table that no value transform can make safe (a hash-chained ledger, a view) copies its schema and
 none of its rows, with `exclude_data because: "..."`.
